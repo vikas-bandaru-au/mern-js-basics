@@ -1,0 +1,32 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:md
+      - name: Fail if TODOs remain
+        run: |
+          if grep -Rni "TODO:" --include="*.{js,html,css}" .; then
+            echo "Remove TODOs before submitting"; exit 1; fi
+      - name: Summary
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const core = require('@actions/core');
+            const outcome = '${{ job.status }}' === 'success' ? '✅ All checks passed' : '❌ Some checks failed';
+            const body = `### CI Summary\n${outcome}\n- ESLint\n- Markdownlint\n- TODO scan`;
+            github.rest.issues.createComment({ 
+              owner: context.repo.owner, repo: context.repo.repo, 
+              issue_number: context.payload.pull_request ? context.payload.pull_request.number : context.runId,
+              body
+            });
